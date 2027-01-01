@@ -1,0 +1,9 @@
+{
+  "source": "https://cse-cic-ids2018.s3.amazonaws.com/Processed%20Traffic%20Data%20for%20ML%20Algorithms/Wednesday-14-02-2018_TrafficForML_CICFlowMeter.csv",
+  "scope": "Non-random prefix for ingestion validation only; NOT independent model evaluation",
+  "rows": 36280,
+  "bytes": 8019951,
+  "sha256": "1861da9537115d7ceff3f0ec5853f9f461347bd5de829ace9deba0d1fbd3a4fb",
+  "complete_source_bytes": 358223333,
+  "citation": "https://www.unb.ca/cic/datasets/ids-2018.html"
+}

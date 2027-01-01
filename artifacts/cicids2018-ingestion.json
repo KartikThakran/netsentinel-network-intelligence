@@ -1,0 +1,8 @@
+{
+  "source_sha256": "1861da9537115d7ceff3f0ec5853f9f461347bd5de829ace9deba0d1fbd3a4fb",
+  "dataset": "cicids2018",
+  "accepted": 7523,
+  "rejected": 0,
+  "duplicates": 28757,
+  "seconds": 2.581
+}

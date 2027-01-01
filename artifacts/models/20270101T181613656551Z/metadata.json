@@ -1,0 +1,111 @@
+{
+  "version": "20270101T181613656551Z",
+  "provenance": "synthetic-demo",
+  "features": [
+    "duration",
+    "fwd_packets",
+    "bwd_packets",
+    "fwd_bytes",
+    "bwd_bytes",
+    "packet_rate"
+  ],
+  "threshold": 0.4634368121624002,
+  "validation": {
+    "precision": 0.9896907216494846,
+    "recall": 0.9795918367346939,
+    "f1": 0.9846153846153847,
+    "roc_auc": 0.9994188503803888,
+    "pr_auc": 0.9986854743082945,
+    "false_positive_rate": 0.004437869822485207,
+    "confusion_matrix": [
+      [
+        673,
+        3
+      ],
+      [
+        6,
+        288
+      ]
+    ],
+    "rows": 970
+  },
+  "test": {
+    "precision": 0.9621993127147767,
+    "recall": 0.9859154929577465,
+    "f1": 0.9739130434782609,
+    "roc_auc": 0.9995033047446691,
+    "pr_auc": 0.9987553344725022,
+    "false_positive_rate": 0.015363128491620111,
+    "confusion_matrix": [
+      [
+        705,
+        11
+      ],
+      [
+        4,
+        280
+      ]
+    ],
+    "rows": 1000,
+    "batch_inference_ms_per_flow": 0.0010630420001689345,
+    "classification": {
+      "Benign": {
+        "precision": 0.9915966386554622,
+        "recall": 0.9888268156424581,
+        "f1-score": 0.9902097902097902,
+        "support": 716.0
+      },
+      "Brute force": {
+        "precision": 0.9080459770114943,
+        "recall": 0.9294117647058824,
+        "f1-score": 0.9186046511627907,
+        "support": 85.0
+      },
+      "DDoS": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 112.0
+      },
+      "Port scan": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1-score": 1.0,
+        "support": 87.0
+      },
+      "accuracy": 0.986,
+      "macro avg": {
+        "precision": 0.9749106539167391,
+        "recall": 0.9795596450870852,
+        "f1-score": 0.9772036103431452,
+        "support": 1000.0
+      },
+      "weighted avg": {
+        "precision": 0.986167101323288,
+        "recall": 0.986,
+        "f1-score": 0.9860716051390469,
+        "support": 1000.0
+      }
+    }
+  },
+  "split": {
+    "train": 2970,
+    "validation": 970,
+    "test": 1000,
+    "embargo_seconds": 60,
+    "train_end": "2026-01-01T01:38:58+00:00",
+    "validation_start": "2026-01-01T01:40:00+00:00",
+    "test_start": "2026-01-01T02:13:20+00:00"
+  },
+  "feature_importance": {
+    "duration": 0.03962768614292145,
+    "fwd_packets": 0.19662104547023773,
+    "bwd_packets": 0.01003163494169712,
+    "fwd_bytes": 0.08666174113750458,
+    "bwd_bytes": 0.6597937345504761,
+    "packet_rate": 0.007264092564582825
+  },
+  "independent_evaluation": null,
+  "created_at": "2027-01-01T18:16:13.657810+00:00",
+  "artifact_sha256": "7b525cf2614ff1448b8a1fb724889598a6af6c9843e425ef5c30886d0717f628"
+}

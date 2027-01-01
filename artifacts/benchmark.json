@@ -1,0 +1,11 @@
+{
+  "provenance": "synthetic benchmark, not captured traffic",
+  "rows": 5000,
+  "seconds": 0.1826164170051925,
+  "flows_per_second": 27379.794664670433,
+  "batch_size": 100,
+  "batch_p50_ms": 3.524812498653773,
+  "batch_p95_ms": 4.426079497352475,
+  "peak_rss_mb": 203.09375,
+  "platform": "darwin"
+}

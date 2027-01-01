@@ -1,0 +1,45 @@
+# Deployment and cost controls
+
+## Verified account blocker
+
+On 2027-01-01, the authenticated Railway connector listed the owner's existing projects and trial workspace. The account had $3.46 in remaining credits and no paid plan. Creating a separate NetSentinel project returned:
+
+> Free plan resource provision limit exceeded. Please upgrade to provision more resources!
+
+No project or service was created, no existing project was changed, and no paid plan was selected. A Railway production URL is **not available**. An account with sufficient resource capacity is required to continue. Upgrades or additional paid spending require owner approval.
+
+## Service plan once capacity is available
+
+Create a new project named NetSentinel, leaving existing projects untouched. All application services use the repository root as their build context. Supply each service's Railway config-file path from this table:
+
+| Service | Config | Network / environment |
+| --- | --- | --- |
+| frontend | `deploy/railway.frontend.json` | Public HTTPS domain, port 8080; `API_UPSTREAM=http://api.railway.internal:8000` |
+| api | `deploy/railway.api.json` | Private only; `PORT=8000`, PostgreSQL `DATABASE_URL`, Redis `REDIS_URL`, `DEMO_MODE=true`, `MAX_EVENTS=20000` |
+| worker | `deploy/railway.worker.json` | Private only; same database, Redis, demo and model settings as API |
+| PostgreSQL | Official Railway PostgreSQL service | Persistent database volume; reference its private connection URL |
+| Redis | Official Railway Redis service | Private connection URL; configure persistence if desired, but the durable job queue is PostgreSQL |
+
+API/worker model artifacts are baked into the image; no shared model volume is needed. Keep large datasets, Parquet lakes, DuckDB spill files and training on the Mac or dedicated research storage, never in the small application container. Rebuild/redeploy API and worker from the same commit for model changes. The initial app schema is created on startup; start API before worker for the first deployment.
+
+The worker uses a persisted heartbeat. Railway worker process liveness is distinct from API readiness; inspect heartbeat freshness through `/api/health` and run `python -m netsentinel.worker_health` inside the worker for a deep check. PostgreSQL/Redis should have no public TCP proxies.
+
+For real data set `DEMO_MODE=false` and `API_KEY` on both API and worker. Use secret reference variables, not source code. Frontend remains a static bundle with a same-origin proxy; no token belongs in its build variables. Ensure public traffic is HTTPS and apply workspace access controls/backups.
+
+## Resource expectations
+
+Local Compose caps frontend at 128 MB, Redis at 128 MB, PostgreSQL at 256 MB and API/worker at 768 MB each. Limits are ceilings, not measured usage. XGBoost uses CPU-only Linux wheels and two threads. There are no GPUs, paid external ML APIs or cloud training jobs. A five-service always-on deployment consumes usage credits; do not assume it fits a free tier. Review current plan limits and projected usage before provisioning, then set usage alerts/hard limits appropriate to the account. Never silently upgrade a plan.
+
+## Verification after deployment
+
+```bash
+BASE_URL=https://<frontend-domain> .venv/bin/python scripts/smoke.py
+cd frontend
+BASE_URL=https://<frontend-domain> npm run test:e2e
+```
+
+Check all five services, worker progress, persisted events after a worker restart, health endpoints and browser errors. A successful build or saved configuration alone does not establish a deployed working application.
+
+## Temporary preview
+
+When the local Compose stack is healthy, `cloudflared tunnel --url http://localhost:8080` can expose the synthetic demonstration at a temporary HTTPS URL. The URL expires with the tunnel process, has no production uptime guarantee, and depends on the Mac remaining online. This is explicitly separate from the blocked Railway deployment. See [Cloudflare Quick Tunnel documentation](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/).
