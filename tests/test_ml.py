@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from netsentinel.ml import Detector, train, matrix, metrics
+from netsentinel.ml import Detector, train, matrix, metrics, load_rows
 from netsentinel.demo import flows
 from netsentinel.schema import FEATURES
 
@@ -46,3 +46,41 @@ def test_no_independent_evaluation_of_synthetic(monkeypatch):
     monkeypatch.setattr("sys.argv", ["netsentinel", "evaluate"])
     with pytest.raises(SystemExit, match="CICIDS2017-trained"):
         main()
+
+
+def test_research_pipeline_with_labeled_test_fixtures(tmp_path, monkeypatch):
+    # Synthetic fixtures exercise the research code path; no dataset result is claimed.
+    import json
+    from netsentinel.ingest import ingest
+    from netsentinel.cli import main
+    from datetime import datetime, timezone
+
+    lake = tmp_path / "lake"
+    registry = tmp_path / "models"
+    tr = list(flows(600, seed=51))
+    te = list(flows(600, seed=52, start=datetime(2018, 1, 1, tzinfo=timezone.utc)))
+    for name, rows in [("cicids2017", tr), ("cicids2018", te)]:
+        path = tmp_path / (name + ".jsonl")
+        path.write_text("\n".join(json.dumps(r) for r in rows))
+        ingest(path, lake, name, "canonical", 100)
+    train(load_rows(lake, "cicids2017", 600), registry, "CICIDS2017")
+    result = tmp_path / "evaluation.json"
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "netsentinel",
+            "evaluate",
+            "--lake",
+            str(lake),
+            "--models",
+            str(registry),
+            "--output",
+            str(result),
+            "--max-rows",
+            "600",
+        ],
+    )
+    main()
+    report = json.loads(result.read_text())
+    assert report["metrics"]["rows"] > 0 and report["dataset"] == "CSE-CIC-IDS2018"
+    assert report["threshold_frozen"] == Detector(registry).bundle["threshold"]

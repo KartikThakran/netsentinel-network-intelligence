@@ -476,8 +476,14 @@ function App() {
           <div className="demo-banner">
             <FlaskConical size={17} />
             <span>
-              <strong>Interactive research demo.</strong> Traffic is synthetic;
-              predictions run through a trained hybrid model.{" "}
+              <strong>
+                {overview.demo
+                  ? "Interactive research demo."
+                  : "Private sensor workspace."}
+              </strong>{" "}
+              {overview.demo
+                ? "Replay traffic is synthetic; predictions run through a trained hybrid model. "
+                : "Sensor predictions require analyst validation. "}
               {overview.provenance === "synthetic-demo"
                 ? "CIC benchmark validation is pending."
                 : overview.provenance}
@@ -684,6 +690,31 @@ function App() {
                   </button>
                 </section>
               </div>
+              <div
+                className="severity-strip"
+                aria-label="Alert severity distribution"
+              >
+                <span>Detection severity</span>
+                {["critical", "high", "medium", "low"].map((level) => (
+                  <button
+                    key={level}
+                    onClick={() => {
+                      setSeverity(level);
+                      setPage("Threat alerts");
+                      setOffset(0);
+                    }}
+                  >
+                    <span className={"dot " + level} />
+                    {level}
+                    <strong>
+                      {num(
+                        overview.severity.find((s) => s.severity === level)
+                          ?.count || 0,
+                      )}
+                    </strong>
+                  </button>
+                ))}
+              </div>
               <section className="panel">
                 <div className="panel-head">
                   <div>
@@ -778,7 +809,11 @@ function App() {
                           title={k.replaceAll("_", " ")}
                           value={((model.test[k] as number) * 100).toFixed(2)}
                           unit="%"
-                          sub="Time-ordered synthetic holdout"
+                          sub={
+                            model.provenance === "synthetic-demo"
+                              ? "Time-ordered synthetic holdout"
+                              : "Time-ordered research holdout"
+                          }
                           icon={<FlaskConical />}
                         />
                       ),
@@ -907,6 +942,37 @@ function App() {
                       </p>
                     </section>
                   </div>
+                  <section className="panel">
+                    <div className="panel-head">
+                      <div>
+                        <h2>Global feature importance</h2>
+                        <p>
+                          XGBoost training importance; inspect individual flows
+                          for local TreeSHAP explanations
+                        </p>
+                      </div>
+                    </div>
+                    <div className="importance-grid">
+                      {Object.entries(model.feature_importance)
+                        .sort((a, b) => b[1] - a[1])
+                        .map(([feature, value]) => (
+                          <div key={feature}>
+                            <div>
+                              <span>{feature.replaceAll("_", " ")}</span>
+                              <strong>{(value * 100).toFixed(1)}%</strong>
+                            </div>
+                            <div className="track">
+                              <i
+                                style={{
+                                  width: value * 100 + "%",
+                                  background: "#7f99c1",
+                                }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                    </div>
+                  </section>
                 </>
               )}
             </>

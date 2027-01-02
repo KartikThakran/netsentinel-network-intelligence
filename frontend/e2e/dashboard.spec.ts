@@ -9,8 +9,28 @@ test("replay, investigate explanations, filter traffic, inspect models and pipel
     page.getByRole("heading", { name: "Your network, in focus." }),
   ).toBeVisible();
   await expect(page.getByText("System connected")).toBeVisible();
+  await expect
+    .poll(
+      async () => {
+        const jobs = await (await page.request.get("/api/jobs")).json();
+        return (
+          !jobs.length || Date.now() - Date.parse(jobs[0].created_at) > 5500
+        );
+      },
+      { timeout: 15000, intervals: [1000] },
+    )
+    .toBeTruthy();
+  const response = page.waitForResponse(r=>r.url().endsWith('/api/demo/replay') && r.request().method()==='POST');
   await page.getByRole("button", { name: "Replay demo traffic" }).click();
+  const accepted=await response;
+  expect(accepted.status()).toBe(202);
+  const {id}=await accepted.json();
   await expect(page.getByRole("status")).toContainText("500 synthetic flows");
+  await expect.poll(async()=>{
+    const jobs=await (await page.request.get('/api/jobs')).json();
+    return jobs.find((job:{id:string})=>job.id===id);
+  },{timeout:30000,intervals:[1000]}).toMatchObject({status:'completed',progress:500,total:500});
+  await page.getByRole('button',{name:'Refresh data'}).click();
   await expect(page.locator("tbody tr").first()).toBeVisible({
     timeout: 30000,
   });
@@ -25,7 +45,14 @@ test("replay, investigate explanations, filter traffic, inspect models and pipel
     page.getByRole("heading", { name: "Why this prediction?" }),
   ).toBeVisible();
   await expect(page.locator(".shap > div")).toHaveCount(6);
+  await page.getByText('Original flow evidence').click();
+  await expect(page.locator('pre')).toContainText('fwd_packets');
   await page.getByRole("button", { name: "Close investigation" }).click();
+  await page.getByRole('button',{name:'Next',exact:true}).click();
+  await expect(page.locator('.table-footer div span')).toHaveText('2');
+  await page.getByRole('button',{name:'Previous',exact:true}).click();
+  await page.getByRole('button',{name:/Threat alerts/}).click();
+  await expect(page.locator('tbody tr').first()).toContainText('open');
   await page
     .getByRole("button", { name: "Traffic explorer", exact: true })
     .click();
@@ -55,6 +82,7 @@ test("replay, investigate explanations, filter traffic, inspect models and pipel
   await expect(
     page.getByRole("heading", { name: "CICIDS2017", exact: true }),
   ).toBeVisible();
+  await expect(page.getByText(id.slice(0,8),{exact:false})).toBeVisible();
   expect(errors).toEqual([]);
 });
 test("mobile navigation and overflow", async ({ page }) => {

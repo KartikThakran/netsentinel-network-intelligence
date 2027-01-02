@@ -19,3 +19,5 @@ mlruns/
 artifacts/models/*
 !artifacts/models/.gitkeep
 .DS_Store
+
+*.tsbuildinfo

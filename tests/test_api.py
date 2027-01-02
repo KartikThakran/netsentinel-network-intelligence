@@ -88,3 +88,19 @@ def test_private_mode_guards_reads(client, monkeypatch, token):
 def test_body_limit_without_trusting_length(client, token):
     response = client.post("/api/ingest", headers=token, content=b"x" * (6 * 1024 * 1024 + 1))
     assert response.status_code == 413
+
+
+def test_sensor_batch_and_upload_success(client, token):
+    import json
+
+    rows = list(flows(20))
+    uploaded = client.post(
+        "/api/upload",
+        headers=token,
+        files={"file": ("flows.jsonl", "\n".join(json.dumps(r) for r in rows), "application/x-ndjson")},
+    )
+    assert uploaded.status_code == 202
+    job_id = claim()
+    process(job_id, Detector("artifacts/models"))
+    events = client.get("/api/events").json()["items"]
+    assert events and all(e["source"] == "Uploaded sensor data" for e in events)
