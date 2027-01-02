@@ -67,11 +67,17 @@ def test_stale_job_recovered_without_duplicate_events(client):
         assert s.get(Job, job_id).status == "completed"
 
 
-def test_upload_validation_and_queue_throttling(client, token):
+def test_upload_validation_and_queue_throttling(client, token, monkeypatch):
+    from netsentinel.config import settings
+
+    assert client.post("/api/ingest", headers=token, json=list(flows(1))).status_code == 403
+    assert client.post("/api/upload", headers=token, files={"file": ("x.json", "{}")}).status_code == 403
+    monkeypatch.setattr(settings, "demo_mode", False)
     assert (
         client.post("/api/upload", headers=token, files={"file": ("invalid.csv", "x,y\n1,2", "text/csv")}).status_code
         == 422
     )
+    monkeypatch.setattr(settings, "demo_mode", True)
     assert client.post("/api/demo/replay", json={"count": 50}).status_code == 202
     assert client.post("/api/demo/replay", json={"count": 50}).status_code == 429
 
@@ -90,7 +96,10 @@ def test_body_limit_without_trusting_length(client, token):
     assert response.status_code == 413
 
 
-def test_sensor_batch_and_upload_success(client, token):
+def test_sensor_batch_and_upload_success(client, token, monkeypatch):
+    from netsentinel.config import settings
+
+    monkeypatch.setattr(settings, "demo_mode", False)
     import json
 
     rows = list(flows(20))
@@ -102,5 +111,48 @@ def test_sensor_batch_and_upload_success(client, token):
     assert uploaded.status_code == 202
     job_id = claim()
     process(job_id, Detector("artifacts/models"))
-    events = client.get("/api/events").json()["items"]
+    events = client.get("/api/events", headers=token).json()["items"]
     assert events and all(e["source"] == "Uploaded sensor data" for e in events)
+
+
+def test_malformed_uploads_do_not_enter_queue(client, token, monkeypatch):
+    from netsentinel.config import settings
+
+    monkeypatch.setattr(settings, "demo_mode", False)
+    for source, content in [
+        ("canonical", "null"),
+        ("eve", '{"event_type":"flow","flow":{"start":1}}'),
+        ("cic", '{"Timestamp":"2025-04-01T00:00:00Z"}'),
+    ]:
+        response = client.post("/api/upload?source=" + source, headers=token, files={"file": ("input.jsonl", content)})
+        assert response.status_code == 422
+    assert client.get("/api/jobs", headers=token).json() == []
+
+
+def test_public_startup_refuses_sensor_database(client, token, monkeypatch):
+    from netsentinel.config import settings
+    from netsentinel.api import app
+    from fastapi.testclient import TestClient
+
+    with monkeypatch.context() as m:
+        m.setattr(settings, "demo_mode", False)
+        assert client.post("/api/ingest", headers=token, json=list(flows(2))).status_code == 202
+    with pytest.raises(RuntimeError, match="Private data detected"), TestClient(app):
+        pass
+
+
+def test_job_keeps_enqueued_version(client):
+    from pathlib import Path
+
+    detector = Detector("artifacts/models")
+    other = next(
+        p.parent.name
+        for p in Path("artifacts/models").glob("*/metadata.json")
+        if p.parent.name != detector.metadata["version"]
+    )
+    job = client.post("/api/demo/replay", json={"count": 50}).json()["id"]
+    assert claim() == job
+    process(job, Detector("artifacts/models", other))
+    row = client.get("/api/events").json()["items"][0]
+    assert row["prediction"]["model_version"] == detector.metadata["version"]
+    assert client.get("/api/events/" + row["id"]).json()["explanation_model"] == detector.metadata["version"]

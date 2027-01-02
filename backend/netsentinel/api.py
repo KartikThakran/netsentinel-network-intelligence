@@ -34,8 +34,16 @@ async def lifespan(app):
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     init_db()
     detector = Detector(settings.model_dir)
-    if not settings.demo_mode and not settings.api_key:
-        raise RuntimeError("API_KEY is required outside demo mode")
+    if settings.demo_mode:
+        with session() as db:
+            if db.scalar(select(Job.id).where(Job.kind != "demo").limit(1)) or db.scalar(
+                select(Event.id).where(Event.source != "Synthetic demo").limit(1)
+            ):
+                raise RuntimeError("Private data detected. Use private mode or a separate demo database.")
+    if not settings.demo_mode and (
+        len(settings.api_key.strip()) < 32 or "local-development-only" in settings.database_url
+    ):
+        raise RuntimeError("Private mode requires a 32+ character API_KEY and non-default database credentials")
     yield
 
 
@@ -65,7 +73,9 @@ async def request_log(request, call_next):
 
 
 def auth(authorization: str = Header(default="")):
-    if not settings.api_key or not secrets.compare_digest(authorization, "Bearer " + settings.api_key):
+    if not settings.api_key or not secrets.compare_digest(
+        authorization.encode(), ("Bearer " + settings.api_key).encode()
+    ):
         raise HTTPException(401, "Operator bearer token required")
 
 
@@ -226,7 +236,9 @@ def enqueue(kind, payload, total):
         if latest and (now() - latest.created_at.replace(tzinfo=timezone.utc)).total_seconds() < 5:
             raise HTTPException(429, "Please wait five seconds between replays")
         job_id = str(uuid.uuid4())
-        s.add(Job(id=job_id, kind=kind, payload=payload, total=total))
+        s.add(
+            Job(id=job_id, kind=kind, payload={**payload, "model_version": detector.metadata["version"]}, total=total)
+        )
     wake(job_id)
     return {"id": job_id, "status": "queued"}
 
@@ -248,6 +260,8 @@ def replay(body: DemoRequest):
 
 @app.post("/api/ingest", status_code=202, dependencies=[Depends(auth)])
 def ingest_events(body: list[Flow]):
+    if settings.demo_mode:
+        raise HTTPException(403, "Sensor ingestion requires private mode")
     if not 1 <= len(body) <= 2000:
         raise HTTPException(422, "Provide 1–2000 flows per batch")
     rows = [r.record() for r in body]
@@ -256,6 +270,8 @@ def ingest_events(body: list[Flow]):
 
 @app.post("/api/upload", status_code=202, dependencies=[Depends(auth)])
 async def upload(source: Literal["canonical", "zeek", "eve", "cic"] = Query("canonical"), file: UploadFile = File(...)):
+    if settings.demo_mode:
+        raise HTTPException(403, "Sensor uploads require private mode")
     content = await file.read(5 * 1024 * 1024 + 1)
     if len(content) > 5 * 1024 * 1024:
         raise HTTPException(413, "Use the CLI for files larger than 5 MB")
@@ -276,7 +292,7 @@ async def upload(source: Literal["canonical", "zeek", "eve", "cic"] = Query("can
             rows.append(normalize(row, source))
         if not rows:
             raise ValueError("No flows")
-    except (ValueError, KeyError, TypeError) as e:
+    except (ValueError, KeyError, TypeError, OverflowError, RecursionError, csv.Error) as e:
         raise HTTPException(422, "Invalid flow schema or encoding") from e
     return enqueue("sensor", {"flows": sorted(rows, key=lambda x: x["timestamp"])}, len(rows))
 
@@ -299,7 +315,7 @@ def jobs():
                 "progress": j.progress,
                 "total": j.total,
                 "error": j.error,
-                "created_at": j.created_at.isoformat(),
+                "created_at": j.created_at.replace(tzinfo=timezone.utc).isoformat(),
             }
             for j in s.scalars(select(Job).order_by(Job.created_at.desc()).limit(30))
         ]
@@ -307,7 +323,8 @@ def jobs():
 
 @app.get("/api/models", dependencies=[Depends(read_auth)])
 def models():
-    return [json.loads(p.read_text()) for p in sorted(Path(settings.model_dir).glob("*/metadata.json"), reverse=True)]
+    entries = [json.loads(p.read_text()) for p in Path(settings.model_dir).glob("*/metadata.json")]
+    return sorted(entries, key=lambda m: (m["version"] == detector.metadata["version"], m["version"]), reverse=True)
 
 
 @app.get("/api/drift", dependencies=[Depends(read_auth)])

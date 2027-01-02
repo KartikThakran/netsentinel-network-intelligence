@@ -126,6 +126,7 @@ function App() {
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
     [key, setKey] = useState(""),
+    [draft, setDraft] = useState(""),
     [settings, setSettings] = useState(false),
     [live, setLive] = useState(true),
     [mobile, setMobile] = useState(false),
@@ -149,7 +150,9 @@ function App() {
     },
     [key],
   );
+  const requestNumber = React.useRef(0);
   const refresh = useCallback(async () => {
+    const generation = ++requestNumber.current;
     try {
       const [o, e, j, m, h, d, ds] = await Promise.all([
         api("/overview"),
@@ -162,6 +165,7 @@ function App() {
         api("/drift"),
         api("/datasets"),
       ]);
+      if (generation !== requestNumber.current) return;
       setOverview(o);
       setEvents(e.items);
       setTotal(e.total);
@@ -172,7 +176,7 @@ function App() {
       setDatasets(ds);
       setError("");
     } catch (e) {
-      setError((e as Error).message);
+      if (generation === requestNumber.current) setError((e as Error).message);
     }
   }, [api, page, offset, query, severity]);
   useEffect(() => {
@@ -402,7 +406,13 @@ function App() {
             </div>
             <Radio size={17} />
           </div>
-          <button className="operator" onClick={() => setSettings(true)}>
+          <button
+            className="operator"
+            onClick={() => {
+              setDraft("");
+              setSettings(true);
+            }}
+          >
             <span className="avatar">
               <Lock size={17} />
             </span>
@@ -1002,13 +1012,17 @@ function App() {
                   <div>
                     <h2>Ingestion workspace</h2>
                     <p>
-                      Small sensor batches here. Use the resumable CLI for large
-                      research datasets.
+                      {overview.demo
+                        ? "Sensor uploads require a private workspace."
+                        : "Use the resumable CLI for large research datasets."}
                     </p>
                   </div>
                   <Upload size={20} />
                 </div>
-                <UploadBox onUpload={upload} disabled={busy || !key} />
+                <UploadBox
+                  onUpload={upload}
+                  disabled={busy || !key || overview.demo}
+                />
                 <div className="panel-head">
                   <div>
                     <h2>Pipeline jobs</h2>
@@ -1251,8 +1265,8 @@ function App() {
                 Bearer token
                 <input
                   type="password"
-                  value={key}
-                  onChange={(e) => setKey(e.target.value)}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
                   autoComplete="off"
                 />
               </label>
@@ -1260,11 +1274,18 @@ function App() {
                 className="primary"
                 onClick={() => {
                   setSettings(false);
-                  refresh();
+                  setKey(draft);
+                  setDraft("");
                 }}
+                disabled={!draft.trim()}
               >
                 Use token
               </button>
+              {key && (
+                <button className="secondary" onClick={() => location.reload()}>
+                  End operator session
+                </button>
+              )}
             </div>
           </section>
         </div>

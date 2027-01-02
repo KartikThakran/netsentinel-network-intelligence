@@ -37,6 +37,11 @@ jobs:
           npm ci
           npm run build
           npx playwright install --with-deps chromium
+      - name: Fetch Docker dependencies with bounded registry retries
+        run: |
+          for image in postgres:17-alpine redis:7.4-alpine python:3.12-slim node:22-alpine nginxinc/nginx-unprivileged:1.28-alpine; do
+            docker pull "$image" || { sleep 5 && docker pull "$image"; } || { sleep 15 && docker pull "$image"; }
+          done
       - name: Docker integration
         run: |
           docker compose up --build -d --wait --wait-timeout 180

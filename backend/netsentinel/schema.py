@@ -55,6 +55,8 @@ def category(label):
 
 
 def normalize(raw, source="canonical"):
+    if not isinstance(raw, dict):
+        raise ValueError("Flow must be an object")
     r = {str(k).strip().lower(): v for k, v in raw.items()}
 
     def get(*names, default=None):
@@ -69,12 +71,12 @@ def normalize(raw, source="canonical"):
         if r.get("event_type") != "flow":
             raise ValueError("Only complete EVE flow events are supported")
         f = r["flow"]
+        if not isinstance(f, dict) or not all(isinstance(f.get(k), str) for k in ("start", "end")):
+            raise ValueError("Missing EVE flow timestamps")
         start = datetime.fromisoformat(f["start"].replace("Z", "+00:00"))
         end = datetime.fromisoformat(f["end"].replace("Z", "+00:00"))
-        dur = max(0, (end - start).total_seconds())
-        fp, bp, fb, bb = (
-            float(f.get(k, 0)) for k in ["pkts_toserver", "pkts_toclient", "bytes_toserver", "bytes_toclient"]
-        )
+        dur = (end - start).total_seconds()
+        fp, bp, fb, bb = (float(f[k]) for k in ["pkts_toserver", "pkts_toclient", "bytes_toserver", "bytes_toclient"])
         ts, src, dst, port = r["timestamp"], r["src_ip"], r["dest_ip"], r.get("dest_port", 0)
     elif source == "zeek":
         dur = float(get("duration", default=0))
@@ -82,11 +84,11 @@ def normalize(raw, source="canonical"):
         fp, bp, fb, bb = (float(get(k, default=0)) for k in ["orig_pkts", "resp_pkts", "orig_bytes", "resp_bytes"])
         src, dst, port = r["id.orig_h"], r["id.resp_h"], r["id.resp_p"]
     else:
-        dur = float(get("flow duration", "flow duration", default=0)) / 1e6
-        fp = float(get("total fwd packets", "tot fwd pkts", default=0))
-        bp = float(get("total backward packets", "tot bwd pkts", default=0))
-        fb = float(get("total length of fwd packets", "totlen fwd pkts", default=0))
-        bb = float(get("total length of bwd packets", "totlen bwd pkts", default=0))
+        dur = float(get("flow duration")) / 1e6
+        fp = float(get("total fwd packets", "tot fwd pkts"))
+        bp = float(get("total backward packets", "tot bwd pkts"))
+        fb = float(get("total length of fwd packets", "totlen fwd pkts"))
+        bb = float(get("total length of bwd packets", "totlen bwd pkts"))
         ts = get("timestamp")
         if not ts:
             raise ValueError("Timestamp required: use GeneratedLabelledFlows, not timestamp-free ML CSV")

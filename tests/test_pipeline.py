@@ -134,3 +134,48 @@ def test_duckdb_bounded_chronological_sample(tmp_path):
     rows = load_rows(tmp_path / "lake", "demo", 200)
     assert len(rows) == 200
     assert [r["timestamp"] for r in rows] == sorted(r["timestamp"] for r in rows)
+
+
+def test_csv_parquet_zeek_eve_end_to_end(tmp_path):
+    import csv
+
+    csv_path = tmp_path / "flows.csv"
+    rows = list(flows(3))
+    with csv_path.open("w") as output:
+        writer = csv.DictWriter(output, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    parquet = tmp_path / "next.parquet"
+    pq.write_table(pa.Table.from_pylist(list(flows(2, seed=67))), parquet)
+    zeek = tmp_path / "conn.log"
+    zeek.write_text(
+        "#fields\tts\tid.orig_h\tid.resp_h\tid.resp_p\tduration\torig_pkts\tresp_pkts\torig_bytes\tresp_bytes\n1700000000\t192.0.2.1\t198.51.100.2\t80\t2\t4\t2\t400\t200\n"
+    )
+    eve = tmp_path / "eve.json"
+    eve.write_text(
+        json.dumps(
+            {
+                "event_type": "flow",
+                "timestamp": "2026-01-01T00:00:02Z",
+                "src_ip": "192.0.2.1",
+                "dest_ip": "198.51.100.2",
+                "flow": {
+                    "start": "2026-01-01T00:00:00Z",
+                    "end": "2026-01-01T00:00:02Z",
+                    "pkts_toserver": 4,
+                    "pkts_toclient": 2,
+                    "bytes_toserver": 400,
+                    "bytes_toclient": 200,
+                },
+            }
+        )
+    )
+    for path, source, count in [
+        (csv_path, "canonical", 3),
+        (parquet, "canonical", 2),
+        (zeek, "zeek", 1),
+        (eve, "eve", 1),
+    ]:
+        assert ingest(path, tmp_path / "lake", "sensor", source)["accepted"] == count
+    saved = [row for path in dataset_paths(tmp_path / "lake", "sensor") for row in records(path)]
+    assert len(saved) == 7 and sum(r["packet_rate"] == 3 for r in saved) == 2

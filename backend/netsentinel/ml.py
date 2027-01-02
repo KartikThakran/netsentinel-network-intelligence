@@ -60,7 +60,7 @@ def load_rows(root, dataset, limit=100000):
     # Dedup feature vectors before splitting prevents identical vectors spanning partitions.
     cols = ",".join(FEATURES)
     query = f"""SELECT * FROM (SELECT * FROM read_parquet(?) QUALIFY row_number() OVER (PARTITION BY {cols} ORDER BY timestamp)=1) ORDER BY hash({cols}) LIMIT ?"""
-    reader = con.execute(query, [paths, limit]).fetch_record_batch(10000)
+    reader = con.execute(query, [paths, limit]).to_arrow_reader(10000)
     rows = []
     for batch in reader:
         rows.extend(batch.to_pylist())

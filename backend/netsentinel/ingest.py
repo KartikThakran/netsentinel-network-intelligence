@@ -82,10 +82,15 @@ def ingest(path, root, dataset, source="cic", chunk_size=10000):
         rejected = duplicate = 0
         con.execute("BEGIN IMMEDIATE")
         try:
+            if con.execute(
+                "SELECT 1 FROM chunks WHERE source=? AND dataset=? AND idx=?", (identity, dataset, index)
+            ).fetchone():
+                con.rollback()
+                return
             for row in rows:
                 try:
                     normalized = normalize(row, source)
-                except (ValueError, TypeError, KeyError, OverflowError):
+                except (ValueError, TypeError, KeyError, OverflowError, OSError):
                     rejected += 1
                     continue
                 # Deduplicate complete source records, not the six-feature projection:

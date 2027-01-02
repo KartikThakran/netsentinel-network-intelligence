@@ -80,6 +80,9 @@ def process(job_id, detector):
             ):
                 historical[ip].append(datetime.fromisoformat(stamp).timestamp())
     try:
+        version = payload.get("model_version")
+        if version and detector.metadata["version"] != version:
+            detector = Detector(settings.model_dir, version)
         for offset in range(progress, len(rows), 100):
             batch = [Flow.model_validate(r).record() for r in rows[offset : offset + 100]]
             predictions = detector.predict(batch)
@@ -135,7 +138,7 @@ def process(job_id, detector):
                 return
             job.status = "completed"
             job.updated_at = now()
-            job.payload = {"completed": True}
+            job.payload = {"completed": True, "model_version": detector.metadata["version"]}
             # Bounded demo retention, preserve audit trail separately.
             excess = s.scalar(select(func.count()).select_from(Event)) - settings.max_events
             if excess > 0:
