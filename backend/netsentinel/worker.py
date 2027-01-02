@@ -1,5 +1,4 @@
 import logging
-import time
 import uuid
 from datetime import timedelta, datetime
 from bisect import bisect_left, bisect_right
@@ -170,11 +169,24 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     init_db()
     detector = Detector(settings.model_dir)
+    from threading import Event as StopEvent
+
+    run_loop(detector, StopEvent())
+
+
+def run_loop(detector, stop):
+    from sqlalchemy.exc import OperationalError
+
     last = "0-0"
-    while True:
-        with session() as s, s.begin():
-            s.merge(Heartbeat(id="worker", updated_at=now()))
-        job_id = claim()
+    while not stop.is_set():
+        try:
+            with session() as s, s.begin():
+                s.merge(Heartbeat(id="worker", updated_at=now()))
+            job_id = claim()
+        except OperationalError:
+            log.warning("Database unavailable, retrying worker poll")
+            stop.wait(3)
+            continue
         if job_id:
             try:
                 process(job_id, detector)
@@ -190,9 +202,9 @@ def main():
                 if events:
                     last = events[-1][1][-1][0]
             except Exception:
-                time.sleep(3)
+                stop.wait(3)
         else:
-            time.sleep(2)
+            stop.wait(2)
 
 
 if __name__ == "__main__":

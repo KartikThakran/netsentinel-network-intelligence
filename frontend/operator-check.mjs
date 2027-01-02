@@ -31,7 +31,7 @@ try {
     timeout: 20000,
   });
   await page.getByRole("button", { name: /Threat alerts/ }).click();
-  await page
+  await page.locator("tbody tr").filter({hasText:"open"})
     .getByRole("button", { name: /Investigate flow/ })
     .first()
     .click();

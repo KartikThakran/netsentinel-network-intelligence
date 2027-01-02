@@ -7,7 +7,6 @@ import time
 from datetime import datetime, timezone
 import hashlib
 import joblib
-import duckdb
 import numpy as np
 from sklearn.ensemble import IsolationForest
 from sklearn.metrics import (
@@ -21,7 +20,6 @@ from sklearn.metrics import (
 )
 from xgboost import XGBClassifier, DMatrix
 from .schema import FEATURES
-from .ingest import dataset_paths
 
 
 def matrix(rows):
@@ -50,6 +48,9 @@ def metrics(y, p, threshold):
 
 
 def load_rows(root, dataset, limit=100000):
+    import duckdb
+    from .ingest import dataset_paths
+
     paths = dataset_paths(root, dataset)
     if not paths:
         raise ValueError("No ingested records")

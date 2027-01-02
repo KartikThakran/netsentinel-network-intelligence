@@ -81,6 +81,11 @@ test("replay, investigate explanations, filter traffic, inspect models and pipel
   await expect(
     page.getByRole("heading", { name: "Feature shift monitor" }),
   ).toBeVisible();
+  const versions = page.getByLabel("Model version");
+  await expect(versions.locator("option").nth(1)).toBeAttached();
+  await versions.selectOption({ index: 1 });
+  await expect(versions).toHaveValue("1");
+  await expect(page.getByText("Global feature importance")).toBeVisible();
   await page
     .getByRole("button", { name: "Data pipelines", exact: true })
     .click();

@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: netsentinel-dashboard
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: uvicorn netsentinel.api:app --host 0.0.0.0 --port 10000 --no-access-log
+    healthCheckPath: /api/health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: COMPACT_DEMO
+        value: "true"
+      - key: MAX_EVENTS
+        value: "5000"
+      - key: PORT
+        value: "10000"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: netsentinel-preview
+          property: connectionString
+databases:
+  - name: netsentinel-preview
+    plan: free
+    ipAllowList: []

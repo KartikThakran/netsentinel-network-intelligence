@@ -26,7 +26,7 @@ services:
     restart: unless-stopped
     mem_limit: 128m
   api:
-    build: .
+    build: {context: ., target: runtime}
     environment: &app_env
       DATABASE_URL: postgresql+psycopg://sentinel:${POSTGRES_PASSWORD:-local-development-only}@postgres:5432/netsentinel
       REDIS_URL: redis://redis:6379/0
@@ -39,7 +39,7 @@ services:
     restart: unless-stopped
     mem_limit: 768m
   worker:
-    build: .
+    build: {context: ., target: runtime}
     command: [python, -m, netsentinel.worker]
     environment: *app_env
     depends_on:

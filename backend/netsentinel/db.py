@@ -14,7 +14,12 @@ url = settings.database_url.replace("postgres://", "postgresql+psycopg://").repl
 engine = create_engine(
     url,
     pool_pre_ping=True,
-    connect_args={"check_same_thread": False, "timeout": 30} if url.startswith("sqlite") else {},
+    connect_args={"check_same_thread": False, "timeout": 30}
+    if url.startswith("sqlite")
+    else {
+        "connect_timeout": 8,
+        "options": "-c statement_timeout=30000 -c idle_in_transaction_session_timeout=30000 -c lock_timeout=10000",
+    },
 )
 
 

@@ -150,6 +150,8 @@ function App() {
     },
     [key],
   );
+  const [loadedFilter, setLoadedFilter] = useState("");
+  const filter = JSON.stringify([page, offset, query, severity]);
   const requestNumber = React.useRef(0);
   const refresh = useCallback(async () => {
     const generation = ++requestNumber.current;
@@ -167,6 +169,7 @@ function App() {
       ]);
       if (generation !== requestNumber.current) return;
       setOverview(o);
+      setLoadedFilter(filter);
       setEvents(e.items);
       setTotal(e.total);
       setJobs(j);
@@ -259,6 +262,8 @@ function App() {
   const attacks = overview.distribution.filter((d) => d.category !== "Benign");
   const num = (n: number) => n.toLocaleString();
   function table() {
+    if (loadedFilter !== filter)
+      return <div className="empty">Loading traffic…</div>;
     return (
       <>
         <div className="table-scroll">
@@ -631,7 +636,10 @@ function App() {
                   </div>
                   <div className="chart-note">
                     <span className="dot healthy" />
-                    Observed event timestamps • Synthetic demonstration
+                    Observed event timestamps •{" "}
+                    {overview.demo
+                      ? "Synthetic demonstration"
+                      : "Private sensor traffic"}
                   </div>
                 </section>
                 <section className="panel">

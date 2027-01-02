@@ -13,3 +13,9 @@ Remaining work includes private-mode isolation, live worker restart evidence, sc
 [fb78078](https://github.com/KartikThakran/netsentinel-network-intelligence/commit/fb78078) passed both local browser workflows. CI 53251239833 passed Python and UI build then Docker Hub returned HTTP 502 for PostgreSQL. The workflow now retries registry downloads only. No test assertions were suppressed.
 
 26 Python tests passed after upgrading PyArrow to 27.0.0, validating all four source formats through Parquet, refusing public sensor imports and startup over private data, pinning queued jobs to model versions and isolating draft credentials. Next verify the rebuilt private and public Docker stacks and monitor the new main run.
+
+## Deployment checkpoint
+
+[3e7f11f](https://github.com/KartikThakran/netsentinel-network-intelligence/commit/3e7f11f) passed [main CI](https://github.com/KartikThakran/netsentinel-network-intelligence/actions/runs/53251537650) and [GHCR publication](https://github.com/KartikThakran/netsentinel-network-intelligence/actions/runs/53251992962). GitHub marks PyArrow fixed. See [validation](docs/VALIDATION.md) for local browser, private operator, PostgreSQL crash and HTTPS checks.
+
+The owner confirmed Render My Workspace for free web and PostgreSQL only. The workspace was empty. Deploy render.yaml from this same repository, check plan and service state first, then verify the returned public origin using the commands in docs/DEPLOYMENT.md. Confirm the latest main run with gh run list --workflow ci.yml --branch main. The temporary tunnel must not be presented as permanent hosting.

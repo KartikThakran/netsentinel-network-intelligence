@@ -21,3 +21,4 @@ artifacts/models/*
 .DS_Store
 
 *.tsbuildinfo
+/build/

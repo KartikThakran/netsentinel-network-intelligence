@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     model_dir: str = "artifacts/models"
     lake_dir: str = "data/lake"
     api_key: str = ""
+    compact_demo: bool = False
     demo_mode: bool = True
     max_events: int = 20000
 

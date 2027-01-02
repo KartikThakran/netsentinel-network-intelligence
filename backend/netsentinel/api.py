@@ -44,7 +44,28 @@ async def lifespan(app):
         len(settings.api_key.strip()) < 32 or "local-development-only" in settings.database_url
     ):
         raise RuntimeError("Private mode requires a 32+ character API_KEY and non-default database credentials")
-    yield
+    if not settings.compact_demo:
+        yield
+        return
+    from threading import Event as StopEvent, Thread
+    from .worker import run_loop
+    from .db import engine
+
+    if (
+        not settings.demo_mode
+        or settings.api_key
+        or engine.dialect.name != "postgresql"
+        or detector.metadata["provenance"] != "synthetic-demo"
+    ):
+        raise RuntimeError("Compact preview requires PostgreSQL, synthetic models and guest-only mode")
+    stop = StopEvent()
+    worker = Thread(target=run_loop, args=(detector, stop), daemon=True)
+    worker.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        worker.join(timeout=10)
 
 
 app = FastAPI(title="NetSentinel API", version="0.1.0", lifespan=lifespan)
@@ -56,6 +77,13 @@ async def request_log(request, call_next):
     request_id = str(uuid.uuid4())
     start = time.perf_counter()
     response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    if settings.compact_demo:
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; frame-ancestors 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:"
+        )
     response.headers["X-Request-ID"] = request_id
     response.headers["X-Content-Type-Options"] = "nosniff"
     log.info(
@@ -91,6 +119,8 @@ def health():
             s.execute(text("SELECT 1"))
             heartbeat = s.get(Heartbeat, "worker")
         age = (now() - heartbeat.updated_at.replace(tzinfo=timezone.utc)).total_seconds() if heartbeat else None
+        if settings.compact_demo and (age is None or age >= 45):
+            return JSONResponse({"status": "starting"}, status_code=503)
         return {
             "status": "ok",
             "database": "ok",
@@ -194,7 +224,8 @@ def detail(event_id: str):
         if not e:
             raise HTTPException(404, "Flow not found")
         result = event_json(e)
-        pinned = historical_detector(e.prediction["model_version"])
+        version = e.prediction["model_version"]
+        pinned = detector if version == detector.metadata["version"] else historical_detector(version)
         result["explanation"] = pinned.predict([e.flow], explain=True)[0]["explanation"]
         result["explanation_model"] = pinned.metadata["version"]
         result["audit"] = [
@@ -359,3 +390,9 @@ def datasets():
                 else None
             )
     return result
+
+
+if settings.compact_demo:
+    from fastapi.staticfiles import StaticFiles
+
+    app.mount("/", StaticFiles(directory="/app/public", html=True), name="dashboard")

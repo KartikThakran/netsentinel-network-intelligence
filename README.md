@@ -9,10 +9,12 @@ A working network-security research platform with a React SOC console, persisten
 
 ![SOC overview](docs/screenshots/overview.png)
 
+[Alert investigation screenshot](docs/screenshots/investigation.png) · [Verification evidence](docs/VALIDATION.md) · [Recovery log](HANDOFF.md)
+
 ## Start the complete application
 
 ```bash
-docker compose up --build -d
+docker compose up --build -d --wait
 ```
 
 Open **http://localhost:8080** and choose **Replay demo traffic**. Five services start: frontend, API, worker, PostgreSQL and Redis. The worker scores the replay, stores flows and detections, and updates pipeline progress. The interface polls every five seconds. No credentials or datasets are required for the synthetic demonstration.
@@ -42,9 +44,10 @@ Only the frontend binds to localhost. PostgreSQL and Redis remain on the private
 Guest users can read synthetic data and enqueue bounded demo replays. They cannot upload flows, run arbitrary predictions or change alert states. For a private sensor deployment, generate an operator secret and set `DEMO_MODE=false` and `API_KEY` in an untracked `.env` file. Also replace the development database password before first initialization. Never place secrets in frontend environment variables or Git.
 
 ```bash
-cp .env.example .env
-# Edit .env locally: DEMO_MODE=false, API_KEY=<unique secret>, POSTGRES_PASSWORD=<unique password>
-docker compose up -d
+docker compose down  # free the loopback port and preserve the demo volumes
+cp -n .env.example .env
+# Edit .env locally: DEMO_MODE=false, API_KEY=<32 or more random characters>, POSTGRES_PASSWORD=<unique password>
+docker compose -p netsentinel-private up -d --build --wait
 ```
 
 Use **Guest analyst → Operator access** to enter the bearer token in tab memory. Private mode requires the token for reads as well as writes; demo replay is disabled. Upload small sensor CSV/JSONL batches in **Data pipelines**, or use `POST /api/ingest`. For research files larger than 5 MB or 2,000 records, use the offline CLI below. API documentation is at `/docs` on a direct API development instance; OpenAPI JSON is `/openapi.json`.
@@ -59,7 +62,7 @@ Python 3.12 is required. Linux uses the CPU-only XGBoost wheel; macOS uses the n
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.lock
-pip install --no-deps -e .
+pip install --no-deps .
 
 # Reproduce a synthetic model in a separate registry:
 netsentinel demo --rows 7000 --output artifacts/reproduced
@@ -113,6 +116,8 @@ Measured benchmark artifacts are committed under `artifacts/`. They identify syn
 ## Deployment
 
 Railway provisioning was attempted on the authenticated account and rejected with **“Free plan resource provision limit exceeded. Please upgrade to provision more resources!”** No paid upgrade or change to existing projects was made. [Railway service plan and exact deployment settings](docs/DEPLOYMENT.md) are ready for an account with available capacity.
+
+The [compact Render configuration](render.yaml) serves a guest-only preview with a PostgreSQL-backed worker. [Free hosting limits and verification commands](docs/DEPLOYMENT.md#compact-free-preview).
 
 A temporary public preview can be started with `cloudflared tunnel --url http://localhost:8080`. It is a development tunnel dependent on this Mac and the process remaining online; it is not a Railway deployment or production hosting.
 

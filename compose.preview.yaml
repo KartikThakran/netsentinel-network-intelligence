@@ -1,0 +1,30 @@
+name: netsentinel-preview
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Provide a generated local password}
+      POSTGRES_USER: sentinel
+      POSTGRES_DB: preview
+    volumes: [preview_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U sentinel -d preview]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  preview:
+    build:
+      context: .
+      target: compact
+    environment:
+      COMPACT_DEMO: "true"
+      MAX_EVENTS: "5000"
+      DATABASE_URL: postgresql://sentinel:${POSTGRES_PASSWORD}@postgres:5432/preview
+    ports: ["127.0.0.1:18082:8000"]
+    depends_on:
+      postgres: {condition: service_healthy}
+    mem_limit: 512m
+    restart: unless-stopped
+volumes:
+  preview_data:

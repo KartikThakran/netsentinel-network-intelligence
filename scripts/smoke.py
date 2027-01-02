@@ -1,4 +1,4 @@
-"""Exercise the deployed stack over HTTP, including its separate worker."""
+"""Exercise the deployed stack over HTTP, including its detection worker."""
 
 import os
 import time
@@ -34,4 +34,4 @@ with httpx.Client(base_url=base, timeout=15) as c:
     assert overview.json()["total"] >= 200 and overview.json()["timeline"]
     assert len(c.get("/api/datasets").json()) == 3
     assert c.post("/api/predict", json=[]).status_code == 401
-    print("PASS: frontend, API, PostgreSQL persistence, separate worker, inference, SHAP, drift, access controls")
+    print("PASS: frontend, API, persisted events, worker, inference, SHAP, drift, access controls")

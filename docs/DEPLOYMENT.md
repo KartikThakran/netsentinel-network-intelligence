@@ -43,3 +43,19 @@ Check all five services, worker progress, persisted events after a worker restar
 ## Temporary preview
 
 When the local Compose stack is healthy, `cloudflared tunnel --url http://localhost:8080` can expose the synthetic demonstration at a temporary HTTPS URL. The URL expires with the tunnel process, has no production uptime guarantee, and depends on the Mac remaining online. This is explicitly separate from the blocked Railway deployment. See [Cloudflare Quick Tunnel documentation](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/).
+
+## Compact free preview
+
+[render.yaml](../render.yaml) defines one free Docker web service and one free PostgreSQL instance. The connection string comes from the database reference. External database access is disabled. The app serves the bundled React client and FastAPI on the same port. A background thread shares the loaded detector and polls PostgreSQL. No Redis service or separate worker is needed. Set COMPACT_DEMO=true, MAX_EVENTS=5000 and DEMO_MODE=true. Leave API_KEY unset. The compact service refuses private data, operator tokens and SQLite. Health requires a current worker heartbeat. Render terminates TLS. Manual deployments allow verification before each update.
+
+[Render Free limits](https://render.com/docs/free) include idle spin-down after 15 minutes and database expiration after 30 days. The URL is independent of this Mac while the service and database are active. A free database is time-limited. Plan any replacement before expiration. Do not upgrade automatically.
+
+Rehearse locally with an untracked POSTGRES_PASSWORD containing a generated URL-safe secret.
+
+```bash
+docker compose -f compose.preview.yaml up --build -d --wait
+BASE_URL=http://127.0.0.1:18082 .venv/bin/python scripts/smoke.py
+BASE_URL=http://127.0.0.1:18082 npm --prefix frontend run test:e2e
+```
+
+Use the same two commands with the public HTTPS origin to validate the hosted deployment. The full Compose stack remains the recommended private deployment with separate worker and API processes.
