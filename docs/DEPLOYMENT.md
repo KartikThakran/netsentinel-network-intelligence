@@ -1,5 +1,9 @@
 # Deployment and cost controls
 
+The [public Render preview](https://netsentinel-dashboard-s9oh.onrender.com) runs in My Workspace. The [Blueprint](https://dashboard.render.com/blueprint/exs-dcs8cp7lk1mc7381fo9g) provisions only the free web service and a free PostgreSQL 18 database in Oregon. Render reports expiration at **2027-02-01 05:09 UTC**. Deployment is manual. For code updates, first verify main CI, deploy the latest commit on the existing service and rerun the remote checks below. Do not recreate the Blueprint or its database.
+
+Keep the bundled models and synthetic-only mode for this public service. The database reference supplies the private URL at runtime. Render stores no research files. Unauthenticated replay is bounded to 2,000 flows per request, three in-flight jobs, and at least five seconds between jobs. The hosted worker retains at most 5,000 events. Full Compose adds Nginx rate limiting. The compact preview relies on API admission controls and the hosting edge.
+
 ## Verified account blocker
 
 On 2027-01-01, the authenticated Railway connector listed the owner's existing projects and trial workspace. The account had $3.46 in remaining credits and no paid plan. Creating a separate NetSentinel project returned:

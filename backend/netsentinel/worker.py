@@ -3,7 +3,7 @@ import uuid
 from datetime import timedelta, datetime
 from bisect import bisect_left, bisect_right
 from collections import defaultdict, deque
-from sqlalchemy import select, func
+from sqlalchemy import select, func, text
 from .db import init_db, session, Job, Event, Heartbeat, now
 from .config import settings
 from .demo import flows
@@ -86,6 +86,11 @@ def process(job_id, detector):
             batch = [Flow.model_validate(r).record() for r in rows[offset : offset + 100]]
             predictions = detector.predict(batch)
             with session() as s, s.begin():
+                # A killed client can leave a partially transmitted INSERT holding
+                # the job lock. Bound the entire transaction on PostgreSQL 17+.
+                dialect = s.connection().dialect
+                if dialect.name == "postgresql" and dialect.server_version_info >= (17,):
+                    s.execute(text("SET LOCAL transaction_timeout = '45s'"))
                 job = s.get(Job, job_id, with_for_update=True)
                 if job.attempts != attempt or job.status != "running":
                     return

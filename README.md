@@ -1,6 +1,10 @@
 # NetSentinel
 ### Network Traffic Analytics & Anomaly Detection
 
+[Open the interactive HTTPS dashboard](https://netsentinel-dashboard-s9oh.onrender.com) · [API and worker health](https://netsentinel-dashboard-s9oh.onrender.com/api/health)
+
+Choose **Replay demo traffic**, then open **Threat alerts** and select a flow to inspect its model and feature contributions. Render may take a minute to wake after inactivity. The free PostgreSQL preview expires **1 February 2027 at 05:09 UTC**. Local Docker remains available independently.
+
 [![CI](https://github.com/KartikThakran/netsentinel-network-intelligence/actions/workflows/ci.yml/badge.svg)](https://github.com/KartikThakran/netsentinel-network-intelligence/actions/workflows/ci.yml)
 
 A working network-security research platform with a React SOC console, persistent investigations, asynchronous traffic processing, and explainable hybrid detection. Built for a MacBook M1 and ordinary CPU containers.
@@ -117,7 +121,7 @@ Measured benchmark artifacts are committed under `artifacts/`. They identify syn
 
 Railway provisioning was attempted on the authenticated account and rejected with **“Free plan resource provision limit exceeded. Please upgrade to provision more resources!”** No paid upgrade or change to existing projects was made. [Railway service plan and exact deployment settings](docs/DEPLOYMENT.md) are ready for an account with available capacity.
 
-The [compact Render configuration](render.yaml) serves a guest-only preview with a PostgreSQL-backed worker. [Free hosting limits and verification commands](docs/DEPLOYMENT.md#compact-free-preview).
+The hosted preview uses the [compact Render configuration](render.yaml) with a PostgreSQL-backed worker. [Free hosting limits and verification commands](docs/DEPLOYMENT.md#compact-free-preview).
 
 A temporary public preview can be started with `cloudflared tunnel --url http://localhost:8080`. It is a development tunnel dependent on this Mac and the process remaining online; it is not a Railway deployment or production hosting.
 

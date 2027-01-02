@@ -35,3 +35,10 @@ flowchart LR
 - Horizontal API scaling is possible with PostgreSQL; sensor ingestion and model-serving capacity should be load-tested before adding workers. SQLite mode and the small-data demo are intentionally simpler.
 - `create_all` bootstraps the initial schema. There is no automated schema-upgrade migration framework yet; future schema changes require a reviewed migration and database backup. Do not call this an enterprise managed database product.
 - There is no automatic model promotion, online retraining, packet capture, traffic blocking or active probing. Operators review alerts; the platform is passive analytics.
+
+
+## Hosted preview
+
+The compact Docker target includes the frontend build. With COMPACT_DEMO enabled, FastAPI serves the static bundle and starts one worker thread sharing the active detector. PostgreSQL persists jobs, progress, inference results and worker heartbeat. No Redis instance is provisioned. The app returns HTTP 503 while the heartbeat is stale. Only synthetic replay is writable in this configuration. Private deployments continue to use the full Compose topology.
+
+New jobs persist the active model version in their payload. A worker that has since switched versions loads the pinned artifact, and investigations use that same version. Keep previous registry directories when deploying changes. A missing artifact causes a failure instead of silent substitution.
