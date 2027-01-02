@@ -6,7 +6,7 @@ name = "netsentinel"
 version = "0.1.0"
 description = "Network traffic analytics and hybrid anomaly detection"
 requires-python = ">=3.12"
-dependencies = ["fastapi>=0.115,<1", "uvicorn[standard]>=0.34,<1", "sqlalchemy>=2.0,<3", "psycopg[binary]>=3.2,<4", "redis>=5,<7", "pydantic-settings>=2.7,<3", "polars>=1.20,<2", "pyarrow>=27,<28", "duckdb>=1.2,<2", "scikit-learn>=1.6,<1.9", "xgboost>=3,<4; platform_system != 'Linux'", "xgboost-cpu>=3,<4; platform_system == 'Linux'", "numpy>=2,<3", "joblib>=1.4,<2", "python-multipart>=0.0.20", "httpx>=0.28,<1", "psutil>=6,<8"]
+dependencies = ["fastapi>=0.115,<1", "uvicorn[standard]>=0.34,<1", "sqlalchemy>=2.0,<3", "psycopg[binary]>=3.2,<4", "redis>=5,<7", "pydantic-settings>=2.16.4,<3", "polars>=1.20,<2", "pyarrow>=27,<28", "duckdb>=1.2,<2", "scikit-learn>=1.6,<1.9", "xgboost>=3,<4; platform_system != 'Linux'", "xgboost-cpu>=3,<4; platform_system == 'Linux'", "numpy>=2,<3", "joblib>=1.4,<2", "python-multipart>=0.0.20", "httpx>=0.28,<1", "psutil>=6,<8"]
 [project.optional-dependencies]
 dev = ["pytest>=8,<10", "ruff>=0.9,<1"]
 tracking = ["mlflow>=3,<4"]
